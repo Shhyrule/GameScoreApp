@@ -1,0 +1,65 @@
+# ==========================================
+# Python 相关
+# ==========================================
+# 字节码与缓存
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 虚拟环境
+.venv/
+venv/
+env/
+ENV/
+
+# 打包与分发
+build/
+dist/
+*.egg-info/
+*.egg
+*.spec
+
+# 测试与覆盖率
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 类型检查与工具缓存
+.mypy_cache/
+.ruff_cache/
+
+# ==========================================
+# Qt / PySide / PyQt 相关
+# ==========================================
+# Qt 编译生成的中间文件
+*.moc
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.qm
+*.qmlc
+
+# PyInstaller / 打包工具（如果使用）
+*.manifest
+
+# ==========================================
+# IDE 与编辑器
+# ==========================================
+# VS Code
+.vscode/
+
+# JetBrains (PyCharm, CLion)
+.idea/
+
+# Qt Creator 用户配置
+*.pro.user
+*.pro.user.*
+CMakeLists.txt.user*
+
+# 通用编辑器临时文件
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
