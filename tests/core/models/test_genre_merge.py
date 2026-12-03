@@ -1,4 +1,4 @@
-import core.evaluation.game_genre as gg
+import core.models.game_genre as gg
 
 arpg = gg.GameGenre()
 arpg.name = "ARPG"
