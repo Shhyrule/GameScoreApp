@@ -25,9 +25,11 @@ def load_game_library(repo: GameRepo, library: GameLibrary) -> None:
 
 
 def _load_game_dimensions(repo: GameRepo, library: GameLibrary) -> None:
-    rows_by_dimension: dict[str, list[tuple[str, int, int]]] = {}
-    for game_id, dimension_id, tier, cluster in repo.load_game_dimension_rows():
-        rows_by_dimension.setdefault(dimension_id, []).append((game_id, tier, cluster))
+    rows_by_dimension: dict[str, list[tuple[str, int, int, str]]] = {}
+    for game_id, dimension_id, tier, cluster, comment in repo.load_game_dimension_rows():
+        rows_by_dimension.setdefault(dimension_id, []).append(
+            (game_id, tier, cluster, comment)
+        )
 
     for dimension_id, rows in rows_by_dimension.items():
         dimension = library.get_dimension(dimension_id)
@@ -37,7 +39,8 @@ def _load_game_dimensions(repo: GameRepo, library: GameLibrary) -> None:
         tier_clusters: list[list[list[str]]] = [
             [[]] for _ in range(config.TIER_NUM)
         ]
-        for game_id, tier, cluster in rows:
+        comments: dict[str, str] = {}
+        for game_id, tier, cluster, comment in rows:
             if not 0 <= tier < config.TIER_NUM:
                 raise ValueError(
                     f"游戏 {game_id} 在维度 {dimension_id} 的分档 {tier} 越界"
@@ -49,5 +52,7 @@ def _load_game_dimensions(repo: GameRepo, library: GameLibrary) -> None:
             while len(tier_clusters[tier]) <= cluster:
                 tier_clusters[tier].append([])
             tier_clusters[tier][cluster].append(game_id)
+            comments[game_id] = comment
 
         dimension.tier_clusters = tier_clusters
+        dimension.comments = comments

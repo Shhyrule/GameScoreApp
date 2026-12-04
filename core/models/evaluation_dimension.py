@@ -6,6 +6,7 @@ class EvaluationDimension:
     def __init__(self):
         self.name = ""
         self.tier_clusters: list[list[list[str]]] = [[[]] for _ in range(config.TIER_NUM)] #维度内的分档和分簇内的所有游戏id
+        self.comments: dict[str, str] = {}
 
     def to_lines(self) -> list[str]:
         ans = []
@@ -39,27 +40,32 @@ class EvaluationDimension:
             cluster_index += 1
         return max_score - (max_score - min_score) / cluster_num * cluster_index
 
-    def insert_game(self, game_id: str, tier_index: int, cluster_index: int) -> DimensionChangeList|None:
+    def insert_game(self, game_id: str, tier_index: int, cluster_index: int, comment: str = "") -> DimensionChangeList|None:
         """将游戏插入目标簇，如果插入失败返回None"""
         if not 0 <= tier_index < config.TIER_NUM or not 0 <= cluster_index < self.get_cluster_num(tier_index):
             return None
         self.tier_clusters[tier_index][cluster_index].append(game_id)
-        return DimensionChangeList(self.name, tier_index, cluster_index, [game_id], ChangeType.CREATE)
+        self.comments[game_id] = comment
+        return DimensionChangeList(
+            self.name, tier_index, cluster_index, [game_id], ChangeType.CREATE, comment
+        )
 
-    def insert_and_create_worst_cluster(self, game_id: str, tier_index: int) -> DimensionChangeList|None:
+    def insert_and_create_worst_cluster(self, game_id: str, tier_index: int, comment: str = "") -> DimensionChangeList|None:
         """在指定挡位创建一个新的最差簇并插入游戏"""
         if not 0 <= tier_index < config.TIER_NUM:
             return None
         self.tier_clusters[tier_index].append([game_id])
+        self.comments[game_id] = comment
         return DimensionChangeList(
             self.name, 
             tier_index, 
             self.get_cluster_num(tier_index) - 1,
             [game_id],
-            ChangeType.CREATE
+            ChangeType.CREATE,
+            comment
         )
 
-    def insert_and_shift_clusters(self, game_id: str, tier_index: int, cluster_index: int) -> list[DimensionChangeList]|None:
+    def insert_and_shift_clusters(self, game_id: str, tier_index: int, cluster_index: int, comment: str = "") -> list[DimensionChangeList]|None:
         """将指定簇及之后的游戏降低一簇并把新游戏插入原簇"""
         if not 0 <= tier_index < config.TIER_NUM or not 0 <= cluster_index < self.get_cluster_num(tier_index):
             return None
@@ -76,7 +82,10 @@ class EvaluationDimension:
             )
             ans.append(update_changes)
         self.tier_clusters[tier_index].insert(cluster_index, [game_id])
-        ans.append(DimensionChangeList(self.name, tier_index, cluster_index, [game_id], ChangeType.CREATE))
+        self.comments[game_id] = comment
+        ans.append(DimensionChangeList(
+            self.name, tier_index, cluster_index, [game_id], ChangeType.CREATE, comment
+        ))
         return ans
 
     def remove_game(self, game_id: str) -> None|list[DimensionChangeList]:
@@ -91,6 +100,7 @@ class EvaluationDimension:
                 ans: list[DimensionChangeList] = []
                 # 1. 从簇中移除该游戏
                 cluster.remove(game_id)
+                self.comments.pop(game_id, None)
                 ans.append(DimensionChangeList(
                     self.name,
                     tier_index,

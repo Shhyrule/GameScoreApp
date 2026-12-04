@@ -30,6 +30,7 @@ class DimensionChangeList:
     cluster_index: int
     game_ids: list[str]
     change_type: ChangeType
+    comment: str | None = None
 
     def __str__(self):
         return f"(DimensionChangeList)Trying to {self.change_type.value} {self.game_ids} at ({self.tier_index}, {self.cluster_index}) of {self.dimension_id}"

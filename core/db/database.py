@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from datetime import date
 from pathlib import Path
 from types import TracebackType
 
@@ -29,7 +30,11 @@ CREATE TABLE IF NOT EXISTS Game (
     selected_dimension3 TEXT NOT NULL DEFAULT '',
     selected_dimension4 TEXT NOT NULL DEFAULT '',
     selected_dimension5 TEXT NOT NULL DEFAULT '',
-    grade INTEGER NOT NULL DEFAULT -1
+    grade INTEGER NOT NULL DEFAULT -1,
+    score REAL NOT NULL DEFAULT 0,
+    comment TEXT NOT NULL DEFAULT '',
+    last_game_time DATE,
+    game_time REAL NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS Genre_MainDimension (
@@ -66,6 +71,7 @@ CREATE TABLE IF NOT EXISTS Game_Dimension (
     dimension TEXT NOT NULL,
     tier INTEGER NOT NULL,
     cluster INTEGER NOT NULL,
+    comment TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (game_id, dimension),
     FOREIGN KEY (game_id) REFERENCES Game(id) ON DELETE CASCADE
 );
@@ -88,6 +94,7 @@ class GameRepo:
         self._connection.execute("PRAGMA foreign_keys = ON")
         try:
             self._connection.executescript(_SCHEMA_SQL)
+            self._migrate_schema()
             if is_new:
                 self._load_initial_data()
             self._backfill_dimension_ids()
@@ -139,6 +146,34 @@ class GameRepo:
                 ],
             )
 
+    def _migrate_schema(self) -> None:
+        game_columns = {
+            row["name"] for row in self._connection.execute("PRAGMA table_info(Game)")
+        }
+        game_additions = [
+            ("score", "REAL NOT NULL DEFAULT 0"),
+            ("comment", "TEXT NOT NULL DEFAULT ''"),
+            ("last_game_time", "DATE"),
+            ("game_time", "REAL NOT NULL DEFAULT 0"),
+        ]
+        dimension_columns = {
+            row["name"]
+            for row in self._connection.execute("PRAGMA table_info(Game_Dimension)")
+        }
+        dimension_additions = [("comment", "TEXT NOT NULL DEFAULT ''")]
+
+        with self._connection:
+            for column, definition in game_additions:
+                if column not in game_columns:
+                    self._connection.execute(
+                        f"ALTER TABLE Game ADD COLUMN {column} {definition}"
+                    )
+            for column, definition in dimension_additions:
+                if column not in dimension_columns:
+                    self._connection.execute(
+                        f"ALTER TABLE Game_Dimension ADD COLUMN {column} {definition}"
+                    )
+
     def _backfill_dimension_ids(self) -> None:
         with self._connection:
             self._connection.execute(
@@ -183,20 +218,48 @@ class GameRepo:
                 if change.change_type is ChangeType.CREATE:
                     self._connection.execute(
                         """
-                        INSERT INTO Game_Dimension (game_id, dimension, tier, cluster)
-                        VALUES (?, ?, ?, ?)
+                        INSERT INTO Game_Dimension
+                            (game_id, dimension, tier, cluster, comment)
+                        VALUES (?, ?, ?, ?, ?)
                         """,
-                        (game_id, change.dimension_id, change.tier_index, change.cluster_index),
+                        (
+                            game_id,
+                            change.dimension_id,
+                            change.tier_index,
+                            change.cluster_index,
+                            change.comment or "",
+                        ),
                     )
                 elif change.change_type is ChangeType.UPDATE:
-                    cursor = self._connection.execute(
-                        """
-                        UPDATE Game_Dimension
-                        SET tier = ?, cluster = ?
-                        WHERE game_id = ? AND dimension = ?
-                        """,
-                        (change.tier_index, change.cluster_index, game_id, change.dimension_id),
-                    )
+                    if change.comment is None:
+                        cursor = self._connection.execute(
+                            """
+                            UPDATE Game_Dimension
+                            SET tier = ?, cluster = ?
+                            WHERE game_id = ? AND dimension = ?
+                            """,
+                            (
+                                change.tier_index,
+                                change.cluster_index,
+                                game_id,
+                                change.dimension_id,
+                            ),
+                        )
+                    else:
+                        cursor = self._connection.execute(
+                            """
+                            UPDATE Game_Dimension
+                            SET tier = ?, cluster = ?, comment = ?
+                            WHERE game_id = ? AND dimension = ?
+                            """,
+                            (
+                                change.tier_index,
+                                change.cluster_index,
+                                change.comment,
+                                game_id,
+                                change.dimension_id,
+                            ),
+                        )
                     if cursor.rowcount == 0:
                         raise ValueError(
                             f"游戏 {game_id} 在维度 {change.dimension_id} 上没有可更新的评价"
@@ -263,17 +326,23 @@ class GameRepo:
         rows = self._connection.execute("SELECT id FROM Dimension ORDER BY id")
         return [row["id"] for row in rows]
 
-    def load_game_dimension_rows(self) -> list[tuple[str, str, int, int]]:
-        """读取全部维度评价，返回 (game_id, dimension, tier, cluster)。"""
+    def load_game_dimension_rows(self) -> list[tuple[str, str, int, int, str]]:
+        """读取全部维度评价，返回 (game_id, dimension, tier, cluster, comment)。"""
         rows = self._connection.execute(
             """
-            SELECT game_id, dimension, tier, cluster
+            SELECT game_id, dimension, tier, cluster, comment
             FROM Game_Dimension
             ORDER BY dimension, tier, cluster, rowid
             """
         )
         return [
-            (row["game_id"], row["dimension"], row["tier"], row["cluster"])
+            (
+                row["game_id"],
+                row["dimension"],
+                row["tier"],
+                row["cluster"],
+                row["comment"],
+            )
             for row in rows
         ]
 
@@ -290,7 +359,8 @@ class GameRepo:
             """
             SELECT id, genre,
                    selected_dimension1, selected_dimension2, selected_dimension3,
-                   selected_dimension4, selected_dimension5, grade
+                   selected_dimension4, selected_dimension5,
+                   grade, score, comment, last_game_time, game_time
             FROM Game ORDER BY rowid
             """
         )
@@ -305,6 +375,13 @@ class GameRepo:
                 if row[f"selected_dimension{index}"] != ""
             ]
             game.grade = row["grade"]
+            game.score = row["score"]
+            game.comment = row["comment"]
+            last_game_time = row["last_game_time"]
+            game.last_game_time = (
+                date.fromisoformat(last_game_time) if last_game_time else None
+            )
+            game.game_time = row["game_time"]
             games.append(game)
         return games
 
@@ -328,9 +405,10 @@ class GameRepo:
                 INSERT INTO Game (
                     id, genre,
                     selected_dimension1, selected_dimension2, selected_dimension3,
-                    selected_dimension4, selected_dimension5, grade
+                    selected_dimension4, selected_dimension5,
+                    grade, score, comment, last_game_time, game_time
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 self._game_values(game),
             )
@@ -341,7 +419,8 @@ class GameRepo:
                 SET genre = ?,
                     selected_dimension1 = ?, selected_dimension2 = ?,
                     selected_dimension3 = ?, selected_dimension4 = ?,
-                    selected_dimension5 = ?, grade = ?
+                    selected_dimension5 = ?, grade = ?,
+                    score = ?, comment = ?, last_game_time = ?, game_time = ?
                 WHERE id = ?
                 """,
                 (*self._game_values(game)[1:], game.name),
@@ -461,7 +540,9 @@ class GameRepo:
 
     def _game_values(
         self, game: GameInfo
-    ) -> tuple[str, str, str, str, str, str, str, int]:
+    ) -> tuple[
+        str, str, str, str, str, str, str, int, float, str, str | None, float
+    ]:
         selected = self._selected_dimension_values(game)
         return (
             game.name,
@@ -472,6 +553,12 @@ class GameRepo:
             selected[3],
             selected[4],
             game.grade,
+            game.score,
+            game.comment,
+            game.last_game_time.isoformat()
+            if game.last_game_time is not None
+            else None,
+            game.game_time,
         )
 
     def _replace_game_tags(self, game: GameInfo) -> None:
