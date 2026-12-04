@@ -13,18 +13,25 @@ class GameLibrary:
         self._game_tags: dict[str: GameTag] = {}
 
     #region about GameInfo
+    def get_game(self, game_id: str) -> GameInfo | None:
+        """获取对应游戏数据的副本"""
+        for game in self._games:
+            if game.name == game_id:
+                return game.copy()
+        return None
+
     def add_game(self, new_game: GameInfo) -> ChangeEvent:
         """在游戏库中添加游戏"""
-        self._games.append(new_game)
+        self._games.append(new_game.copy())
         return ChangeEvent(new_game.name, ChangeType.CREATE, EntityType.GAME_INFO)
 
-    def remove_game(self, game_id: str) -> tuple[ChangeEvent, DimensionChangeList]|None:
+    def remove_game(self, game_id: str) -> tuple[ChangeEvent, list[DimensionChangeList]]|None:
         """从游戏库中移除游戏"""
         for game in self._games:
             if game.name  == game_id:
                 self._games.remove(game)
                 dimension_changes = []
-                for dimension in self._dimensions:
+                for _, dimension in self._dimensions.items():
                     changes = dimension.remove_game(game.name)
                     if not changes is None:
                         dimension_changes += changes
@@ -66,7 +73,7 @@ class GameLibrary:
 
         return game_genre.main_dimensions + game_genre.sub_dimensions
 
-    def update_game(self, new_game: GameInfo) -> ChangeEvent|tuple[ChangeEvent, list[DimensionChangeList]]|None:
+    def update_game(self, new_game: GameInfo) -> tuple[ChangeEvent, list[DimensionChangeList]]|None:
         """更新游戏的值"""
         for i, game in enumerate(self._games):
             game_id:str = game.name
@@ -75,7 +82,8 @@ class GameLibrary:
             old_dimensions:list[str] = self.get_game_dimensions(game)
             new_dimensions:list[str] = self.get_game_dimensions(new_game)
             if old_dimensions is None or new_dimensions is None:
-                return None
+                self._games[i] = new_game.copy()
+                return ChangeEvent(game_id, ChangeType.UPDATE, EntityType.GAME_INFO), []
             
             dimensions_to_remove: list[str] = [
                 dimension 
@@ -91,7 +99,7 @@ class GameLibrary:
                 if not change is None:
                     dimension_changes += change
 
-            self._games[i] = new_game
+            self._games[i] = new_game.copy()
             change = ChangeEvent(game_id, ChangeType.UPDATE, EntityType.GAME_INFO)
             return change, dimension_changes
         return None

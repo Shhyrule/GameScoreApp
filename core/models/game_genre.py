@@ -4,8 +4,8 @@ class GameGenre:
     """游戏类型，如arpg，aavg"""
     def __init__(self):
         self.name = ""
-        self.main_dimensions = list[str] #必选的主要评价维度
-        self.sub_dimensions = list[str] #可选的次要评价维度
+        self.main_dimensions:list[str] = [] #必选的主要评价维度
+        self.sub_dimensions:list[str] = [] #可选的次要评价维度
 
     def __copy__(self):
         new_one = GameGenre()
@@ -17,11 +17,14 @@ class GameGenre:
     def copy(self):
         return copy.copy(self)
 
+    def __str__(self):
+        return f"{self.name}, main{self.main_dimensions}, sub{self.sub_dimensions}"
+
 class GameTag:
     """游戏标签，如开放世界"""
     def __init__(self):
         self.name = ""
-        self.dimensions = list[str] #游戏标签的评价维度
+        self.dimensions:list[str] = [] #游戏标签的评价维度
 
     def __copy__(self):
         new_one = GameTag()
@@ -31,6 +34,9 @@ class GameTag:
 
     def copy(self):
         return copy.copy(self)
+
+    def __str__(self):
+        return f"{self.name}, d{self.dimensions}"
 
 def merge_genre(main_genre: GameGenre, sub_genre: GameGenre) -> GameGenre:
     """合并两个游戏类型，返回新对象，不修改入参"""

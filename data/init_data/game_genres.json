@@ -1,0 +1,58 @@
+{
+  "ARPG": {
+    "main_dimension": ["RPG系统深度", "战斗系统深度", "战斗手感"],
+    "sub_dimension": ["敌人设计", "探索反馈"]
+  },
+  "动作冒险": {
+    "main_dimension": ["战斗手感", "探索反馈", "地图引导"],
+    "sub_dimension": ["谜题深度", "敌人设计", "地图兴趣点设计"]
+  },
+  "JRPG": {
+    "main_dimension": ["RPG系统深度", "音乐", "角色塑造"],
+    "sub_dimension": ["成长曲线", "队伍构筑", "敌人设计"]
+  },
+  "射击": {
+    "main_dimension": ["枪械手感", "命中反馈", "武器构筑"],
+    "sub_dimension": ["地图设计", "战斗深度", "敌人设计"]
+  },
+  "策略": {
+    "main_dimension": ["策略系统深度", "策略性", "情报与信息设计"],
+    "sub_dimension": ["AI行为"]
+  },
+  "平台跳跃": {
+    "main_dimension": ["移动手感", "移动手段丰富性", "关卡设计"],
+    "sub_dimension": ["地图兴趣点设计", "敌人设计", "收集设计"]
+  },
+  "纯动作": {
+    "main_dimension": ["战斗手感", "动作设计", "战斗深度"],
+    "sub_dimension": ["敌人设计"]
+  },
+  "Roguelike": {
+    "main_dimension": ["随机性", "构筑深度", "成型爽感"],
+    "sub_dimension": ["单局节奏", "局外养成"]
+  },
+  "解谜": {
+    "main_dimension": ["解谜深度", "解谜引导", "谜题多样性"],
+    "sub_dimension": ["提示系统"]
+  },
+  "类银河恶魔城": {
+    "main_dimension": ["能力锁设计", "引导", "地图设计"],
+    "sub_dimension": ["破序设计", "敌人设计", "探索反馈"]
+  },
+  "心理恐怖": {
+    "main_dimension": ["氛围塑造", "剧情", "地图设计"],
+    "sub_dimension": ["解谜深度", "地图引导"]
+  },
+  "生存恐怖": {
+    "main_dimension": ["氛围塑造", "资源管理", "地图设计"],
+    "sub_dimension": ["战斗手感", "解谜深度", "敌人设计"]
+  },
+  "视觉小说": {
+    "main_dimension": ["文本质量", "分支设计", "剧情"],
+    "sub_dimension": ["文本量"]
+  },
+  "模拟经营": {
+    "main_dimension": ["经营系统深度", "策略性", "信息可读性"],
+    "sub_dimension": ["模拟成长曲线", "AI行为", "系统引导"]
+  }
+}
