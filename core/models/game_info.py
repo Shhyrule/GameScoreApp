@@ -32,4 +32,4 @@ class GameInfo:
         return copy.copy(self)
 
     def __str__(self):
-        return f"{self.id} genre:{self.genre} tags:{self.tags} grade:{self.grade}"
+        return f"{self.name} genre:{self.genre} tags:{self.tags} grade:{self.grade}"

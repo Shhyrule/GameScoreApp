@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import QFileDialog, QMessageBox, QWidget
 
 from core.config import ROOT_PATH
 
-ICON_PATH = os.path.join(ROOT_PATH, "data", "icon")
+ICON_PATH = os.path.join(ROOT_PATH, "data", "icons")
 _SUPPORTED_SUFFIXES = (".png", ".jpg", ".jpeg")
 _INVALID_FILENAME_CHARS = set('<>:"/\\|?*')
 

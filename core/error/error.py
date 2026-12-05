@@ -4,7 +4,8 @@ class AppError(Exception):
 
 class RecoverableError(Exception):
     """可恢复异常"""
-    pass
+    def __init__(self, message: str):
+        self.message = message
 
 class FatalError(Exception):
     """致命错误"""

@@ -4,7 +4,7 @@ from PyQt6.QtGui import QIcon
 from app.ui.main_window_ui import Ui_MainWindow
 
 from app.resources.recource_path import get_res_path
-from .config import WIDGET_LIST
+from .main_window_config import WIDGET_LIST
 from .sub_widget.sub_widget import GRSubWidget
 from core.services.library_service import LibraryService
 from core.bootstrap import build_library_service
