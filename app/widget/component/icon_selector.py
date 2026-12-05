@@ -8,6 +8,8 @@ from PyQt6.QtGui import (
     QDragEnterEvent,
     QDragMoveEvent,
     QDropEvent,
+    QImageReader,
+    QImageWriter,
     QMouseEvent,
     QPaintEvent,
     QPainter,
@@ -19,7 +21,22 @@ from PyQt6.QtWidgets import QFileDialog, QMessageBox, QWidget
 from core.config import ROOT_PATH
 
 ICON_PATH = os.path.join(ROOT_PATH, "data", "icons")
-_SUPPORTED_SUFFIXES = (".png", ".jpg", ".jpeg")
+
+
+def _get_supported_suffixes() -> tuple[str, ...]:
+    readable = {
+        fmt.data().decode("ascii").lower()
+        for fmt in QImageReader.supportedImageFormats()
+    }
+    writable = {
+        fmt.data().decode("ascii").lower()
+        for fmt in QImageWriter.supportedImageFormats()
+    }
+    return tuple(f".{suffix}" for suffix in sorted(readable & writable))
+
+
+_SUPPORTED_SUFFIXES = _get_supported_suffixes()
+_IMAGE_FILTER = "图片 (" + " ".join(f"*{suffix}" for suffix in _SUPPORTED_SUFFIXES) + ")"
 _INVALID_FILENAME_CHARS = set('<>:"/\\|?*')
 
 
@@ -40,7 +57,7 @@ class IconSelector(QWidget):
         self.setAcceptDrops(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMinimumSize(80, 80)
-        self.setToolTip("点击选择图片，或将 png/jpg 图片拖到此处")
+        self.setToolTip("点击选择图片，或将图片拖到此处")
 
     def refresh_icon(self) -> None:
         """根据 icon_name 重新从 ICON_PATH 加载图片，供外部调用。"""
@@ -59,7 +76,7 @@ class IconSelector(QWidget):
                 self,
                 "选择图片",
                 "",
-                "图片 (*.png *.jpg *.jpeg)",
+                _IMAGE_FILTER,
             )
             if file_path:
                 self._apply_icon(Path(file_path))
@@ -118,7 +135,7 @@ class IconSelector(QWidget):
         painter.drawText(
             rect,
             Qt.AlignmentFlag.AlignCenter,
-            "点击或拖入\npng/jpg 图片",
+            "点击或拖入\n图片",
         )
         painter.end()
 
@@ -144,7 +161,7 @@ class IconSelector(QWidget):
     def _apply_icon(self, source: Path) -> bool:
         suffix = source.suffix.lower()
         if suffix not in _SUPPORTED_SUFFIXES:
-            self._show_error("只支持 png/jpg/jpeg 图片")
+            self._show_error("不支持的图片格式")
             return False
         if not self._is_valid_icon_name():
             self._show_error("请先设置合法的 icon_name（不能为空或包含路径/非法字符）")
