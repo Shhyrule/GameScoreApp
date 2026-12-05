@@ -1,9 +1,10 @@
+import sys
+from PyQt6.QtWidgets import QApplication
+
 from core.bootstrap import build_library_service
+from app.widget.main_window import GRMainWindow
 
-service = build_library_service()
-
-library = service._library
-for genre_id in library._game_genres:
-    print(library.get_game_genre(genre_id))
-for tag_id in library._game_tags:
-    print(library.get_game_tag(tag_id))
+app = QApplication(sys.argv)
+main_window = GRMainWindow()
+main_window.show()
+sys.exit(app.exec())
