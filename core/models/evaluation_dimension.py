@@ -5,6 +5,7 @@ class EvaluationDimension:
     """定义游戏的评价维度"""
     def __init__(self):
         self.name = ""
+        self.description = ""
         self.tier_clusters: list[list[list[str]]] = [[[]] for _ in range(config.TIER_NUM)] #维度内的分档和分簇内的所有游戏id
         self.comments: dict[str, str] = {}
 

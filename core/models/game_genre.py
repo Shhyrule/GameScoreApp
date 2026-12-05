@@ -3,13 +3,15 @@ import copy
 class GameGenre:
     """游戏类型，如arpg，aavg"""
     def __init__(self):
-        self.name = ""
+        self.name:str = ""
+        self.description:str = ""
         self.main_dimensions:list[str] = [] #必选的主要评价维度
         self.sub_dimensions:list[str] = [] #可选的次要评价维度
 
     def __copy__(self):
         new_one = GameGenre()
         new_one.name = self.name
+        new_one.description = self.description
         new_one.main_dimensions = self.main_dimensions.copy()
         new_one.sub_dimensions = self.sub_dimensions.copy()
         return new_one
@@ -24,11 +26,13 @@ class GameTag:
     """游戏标签，如开放世界"""
     def __init__(self):
         self.name = ""
+        self.description = ""
         self.dimensions:list[str] = [] #游戏标签的评价维度
 
     def __copy__(self):
         new_one = GameTag()
         new_one.name = self.name
+        new_one.description = self.description
         new_one.dimensions = self.dimensions.copy()
         return new_one
 

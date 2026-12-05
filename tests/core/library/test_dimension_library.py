@@ -30,7 +30,7 @@ except ImportError:
 # ---------- 最小 patch：修正 get_game_total_review 的两处笔误 ----------
 def _patched_get_game_total_review(self, game_id):
     for game in self._games:
-        if game.name != game_id:
+        if game.id != game_id:
             continue
         main_dimensions = self.get_game_main_dimensions(game)
         if main_dimensions is None:

@@ -13,12 +13,15 @@ def load_game_library(repo: GameRepo, library: GameLibrary) -> None:
         if library.get_game_tag(tag.name) is None:
             library.add_game_tag(tag)
 
-    for dimension_id in repo.load_dimension_ids():
+    for dimension_id, description in repo.load_dimensions():
         if library.get_dimension(dimension_id) is None:
             library.create_dimension(dimension_id)
+        dimension = library.get_dimension(dimension_id)
+        if dimension is not None:
+            dimension.description = description
 
     for game in repo.load_games():
-        if library.get_game(game.name) is None:
+        if library.get_game(game.id) is None:
             library.add_game(game)
 
     _load_game_dimensions(repo, library)

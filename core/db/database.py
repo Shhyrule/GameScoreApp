@@ -56,7 +56,18 @@ CREATE TABLE IF NOT EXISTS Tag_SubDimension (
 );
 
 CREATE TABLE IF NOT EXISTS Dimension (
-    id TEXT PRIMARY KEY
+    id TEXT PRIMARY KEY,
+    description TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS Genre (
+    id TEXT PRIMARY KEY,
+    description TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS Tag (
+    id TEXT PRIMARY KEY,
+    description TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS Game_Tag (
@@ -98,6 +109,7 @@ class GameRepo:
             if is_new:
                 self._load_initial_data()
             self._backfill_dimension_ids()
+            self._backfill_genre_tag_rows()
         except Exception:
             self._connection.close()
             if is_new:
@@ -156,11 +168,16 @@ class GameRepo:
             ("last_game_time", "DATE"),
             ("game_time", "REAL NOT NULL DEFAULT 0"),
         ]
-        dimension_columns = {
+        game_dimension_columns = {
             row["name"]
             for row in self._connection.execute("PRAGMA table_info(Game_Dimension)")
         }
-        dimension_additions = [("comment", "TEXT NOT NULL DEFAULT ''")]
+        game_dimension_additions = [("comment", "TEXT NOT NULL DEFAULT ''")]
+        dimension_columns = {
+            row["name"]
+            for row in self._connection.execute("PRAGMA table_info(Dimension)")
+        }
+        dimension_additions = [("description", "TEXT NOT NULL DEFAULT ''")]
 
         with self._connection:
             for column, definition in game_additions:
@@ -168,10 +185,15 @@ class GameRepo:
                     self._connection.execute(
                         f"ALTER TABLE Game ADD COLUMN {column} {definition}"
                     )
+            for column, definition in game_dimension_additions:
+                if column not in game_dimension_columns:
+                    self._connection.execute(
+                        f"ALTER TABLE Game_Dimension ADD COLUMN {column} {definition}"
+                    )
             for column, definition in dimension_additions:
                 if column not in dimension_columns:
                     self._connection.execute(
-                        f"ALTER TABLE Game_Dimension ADD COLUMN {column} {definition}"
+                        f"ALTER TABLE Dimension ADD COLUMN {column} {definition}"
                     )
 
     def _backfill_dimension_ids(self) -> None:
@@ -188,6 +210,24 @@ class GameRepo:
                 UNION SELECT selected_dimension3 FROM Game WHERE selected_dimension3 != ''
                 UNION SELECT selected_dimension4 FROM Game WHERE selected_dimension4 != ''
                 UNION SELECT selected_dimension5 FROM Game WHERE selected_dimension5 != ''
+                """
+            )
+
+    def _backfill_genre_tag_rows(self) -> None:
+        with self._connection:
+            self._connection.execute(
+                """
+                INSERT OR IGNORE INTO Genre (id, description)
+                SELECT genre_id, '' FROM Genre_MainDimension
+                UNION SELECT genre_id, '' FROM Genre_SubDimension
+                UNION SELECT genre, '' FROM Game
+                """
+            )
+            self._connection.execute(
+                """
+                INSERT OR IGNORE INTO Tag (id, description)
+                SELECT tag_id, '' FROM Tag_SubDimension
+                UNION SELECT tag_id, '' FROM Game_Tag
                 """
             )
 
@@ -273,10 +313,16 @@ class GameRepo:
                     raise ValueError(f"不支持的变化类型: {change.change_type}")
 
     def load_genres(self) -> list[GameGenre]:
-        """读取全部游戏类型及其主/次评价维度。"""
+        """读取全部游戏类型及其描述、主/次评价维度。"""
+        descriptions = {
+            row["id"]: row["description"]
+            for row in self._connection.execute(
+                "SELECT id, description FROM Genre ORDER BY rowid"
+            )
+        }
         main_dimensions: dict[str, list[str]] = {}
         sub_dimensions: dict[str, list[str]] = {}
-        genre_ids: dict[str, None] = {}
+        genre_ids: dict[str, None] = dict.fromkeys(descriptions)
 
         for row in self._connection.execute(
             "SELECT genre_id, dimension FROM Genre_MainDimension ORDER BY rowid"
@@ -295,15 +341,22 @@ class GameRepo:
         for genre_id in genre_ids:
             genre = GameGenre()
             genre.name = genre_id
+            genre.description = descriptions.get(genre_id, "")
             genre.main_dimensions = main_dimensions.get(genre_id, [])
             genre.sub_dimensions = sub_dimensions.get(genre_id, [])
             genres.append(genre)
         return genres
 
     def load_tags(self) -> list[GameTag]:
-        """读取全部游戏标签及其评价维度。"""
+        """读取全部游戏标签及其描述、评价维度。"""
+        descriptions = {
+            row["id"]: row["description"]
+            for row in self._connection.execute(
+                "SELECT id, description FROM Tag ORDER BY rowid"
+            )
+        }
         dimensions_by_tag: dict[str, list[str]] = {}
-        tag_ids: dict[str, None] = {}
+        tag_ids: dict[str, None] = dict.fromkeys(descriptions)
 
         for row in self._connection.execute(
             "SELECT tag_id, dimension FROM Tag_SubDimension ORDER BY rowid"
@@ -317,14 +370,21 @@ class GameRepo:
         for tag_id in tag_ids:
             tag = GameTag()
             tag.name = tag_id
+            tag.description = descriptions.get(tag_id, "")
             tag.dimensions = dimensions_by_tag.get(tag_id, [])
             tags.append(tag)
         return tags
 
+    def load_dimensions(self) -> list[tuple[str, str]]:
+        """读取全部评价维度，返回 (id, description)。"""
+        rows = self._connection.execute(
+            "SELECT id, description FROM Dimension ORDER BY id"
+        )
+        return [(row["id"], row["description"]) for row in rows]
+
     def load_dimension_ids(self) -> list[str]:
         """读取数据库中已知的全部评价维度名称。"""
-        rows = self._connection.execute("SELECT id FROM Dimension ORDER BY id")
-        return [row["id"] for row in rows]
+        return [dimension_id for dimension_id, _ in self.load_dimensions()]
 
     def load_game_dimension_rows(self) -> list[tuple[str, str, int, int, str]]:
         """读取全部维度评价，返回 (game_id, dimension, tier, cluster, comment)。"""
@@ -366,9 +426,9 @@ class GameRepo:
         )
         for row in rows:
             game = GameInfo()
-            game.name = row["id"]
+            game.id = row["id"]
             game.genre = row["genre"]
-            game.tags = tags_by_game.get(game.name, [])
+            game.tags = tags_by_game.get(game.id, [])
             game.selected_dimensions = [
                 row[f"selected_dimension{index}"]
                 for index in range(1, _SELECTED_DIMENSION_COUNT + 1)
@@ -423,7 +483,7 @@ class GameRepo:
                     score = ?, comment = ?, last_game_time = ?, game_time = ?
                 WHERE id = ?
                 """,
-                (*self._game_values(game)[1:], game.name),
+                (*self._game_values(game)[1:], game.id),
             )
             if cursor.rowcount == 0:
                 raise ValueError(f"游戏 {event.entity_id} 不存在")
@@ -443,6 +503,7 @@ class GameRepo:
             if row is not None:
                 raise ValueError(f"游戏类型 {genre_id} 仍被游戏引用，不能删除")
             self._delete_genre_dimensions(genre_id)
+            self._connection.execute("DELETE FROM Genre WHERE id = ?", (genre_id,))
             return
 
         genre = library.get_game_genre(genre_id)
@@ -452,9 +513,17 @@ class GameRepo:
         if event.change_type is ChangeType.CREATE:
             if self._genre_exists(genre_id):
                 raise ValueError(f"游戏类型 {genre_id} 已存在")
+            self._connection.execute(
+                "INSERT INTO Genre (id, description) VALUES (?, ?)",
+                (genre_id, genre.description),
+            )
         elif event.change_type is ChangeType.UPDATE:
             if not self._genre_exists(genre_id):
                 raise ValueError(f"游戏类型 {genre_id} 不存在")
+            self._connection.execute(
+                "UPDATE Genre SET description = ? WHERE id = ?",
+                (genre.description, genre_id),
+            )
             self._delete_genre_dimensions(genre_id)
         else:
             raise ValueError(f"不支持的变化类型: {event.change_type}")
@@ -470,6 +539,7 @@ class GameRepo:
             self._connection.execute(
                 "DELETE FROM Tag_SubDimension WHERE tag_id = ?", (tag_id,)
             )
+            self._connection.execute("DELETE FROM Tag WHERE id = ?", (tag_id,))
             return
 
         tag = library.get_game_tag(tag_id)
@@ -479,9 +549,17 @@ class GameRepo:
         if event.change_type is ChangeType.CREATE:
             if self._tag_exists(tag_id):
                 raise ValueError(f"游戏标签 {tag_id} 已存在")
+            self._connection.execute(
+                "INSERT INTO Tag (id, description) VALUES (?, ?)",
+                (tag_id, tag.description),
+            )
         elif event.change_type is ChangeType.UPDATE:
             if not self._tag_exists(tag_id):
                 raise ValueError(f"游戏标签 {tag_id} 不存在")
+            self._connection.execute(
+                "UPDATE Tag SET description = ? WHERE id = ?",
+                (tag.description, tag_id),
+            )
             self._connection.execute(
                 "DELETE FROM Tag_SubDimension WHERE tag_id = ?", (tag_id,)
             )
@@ -504,16 +582,22 @@ class GameRepo:
             )
             return
 
-        if library.get_dimension(dimension_id) is None:
+        dimension = library.get_dimension(dimension_id)
+        if dimension is None:
             raise ValueError(f"游戏库中不存在评价维度 {dimension_id}")
 
         if event.change_type is ChangeType.CREATE:
             self._connection.execute(
-                "INSERT INTO Dimension (id) VALUES (?)", (dimension_id,)
+                "INSERT INTO Dimension (id, description) VALUES (?, ?)",
+                (dimension_id, dimension.description),
             )
         elif event.change_type is ChangeType.UPDATE:
             if not self._dimension_exists(dimension_id):
                 raise ValueError(f"评价维度 {dimension_id} 不存在")
+            self._connection.execute(
+                "UPDATE Dimension SET description = ? WHERE id = ?",
+                (dimension.description, dimension_id),
+            )
         else:
             raise ValueError(f"不支持的变化类型: {event.change_type}")
 
@@ -526,12 +610,12 @@ class GameRepo:
     def _validate_game(self, game: GameInfo) -> None:
         if len(game.selected_dimensions) > _SELECTED_DIMENSION_COUNT:
             raise ValueError(
-                f"游戏 {game.name} 的可选维度不能超过 {_SELECTED_DIMENSION_COUNT} 个"
+                f"游戏 {game.id} 的可选维度不能超过 {_SELECTED_DIMENSION_COUNT} 个"
             )
         if any(dimension == "" for dimension in game.selected_dimensions):
-            raise ValueError(f"游戏 {game.name} 的可选维度不能为空字符串")
+            raise ValueError(f"游戏 {game.id} 的可选维度不能为空字符串")
         if len(set(game.selected_dimensions)) != len(game.selected_dimensions):
-            raise ValueError(f"游戏 {game.name} 的可选维度不能重复")
+            raise ValueError(f"游戏 {game.id} 的可选维度不能重复")
 
     def _selected_dimension_values(self, game: GameInfo) -> list[str]:
         values = game.selected_dimensions.copy()
@@ -545,7 +629,7 @@ class GameRepo:
     ]:
         selected = self._selected_dimension_values(game)
         return (
-            game.name,
+            game.id,
             game.genre,
             selected[0],
             selected[1],
@@ -562,10 +646,10 @@ class GameRepo:
         )
 
     def _replace_game_tags(self, game: GameInfo) -> None:
-        self._connection.execute("DELETE FROM Game_Tag WHERE game_id = ?", (game.name,))
+        self._connection.execute("DELETE FROM Game_Tag WHERE game_id = ?", (game.id,))
         self._connection.executemany(
             "INSERT INTO Game_Tag (game_id, tag_id) VALUES (?, ?)",
-            [(game.name, tag_id) for tag_id in game.tags],
+            [(game.id, tag_id) for tag_id in game.tags],
         )
 
     def _insert_genre_dimensions(self, genre: GameGenre) -> None:
@@ -589,6 +673,8 @@ class GameRepo:
     def _genre_exists(self, genre_id: str) -> bool:
         row = self._connection.execute(
             """
+            SELECT 1 FROM Genre WHERE id = ?
+            UNION ALL
             SELECT 1 FROM Genre_MainDimension WHERE genre_id = ?
             UNION ALL
             SELECT 1 FROM Genre_SubDimension WHERE genre_id = ?
@@ -596,18 +682,20 @@ class GameRepo:
             SELECT 1 FROM Game WHERE genre = ?
             LIMIT 1
             """,
-            (genre_id, genre_id, genre_id),
+            (genre_id, genre_id, genre_id, genre_id),
         ).fetchone()
         return row is not None
 
     def _tag_exists(self, tag_id: str) -> bool:
         row = self._connection.execute(
             """
+            SELECT 1 FROM Tag WHERE id = ?
+            UNION ALL
             SELECT 1 FROM Tag_SubDimension WHERE tag_id = ?
             UNION ALL
             SELECT 1 FROM Game_Tag WHERE tag_id = ?
             LIMIT 1
             """,
-            (tag_id, tag_id),
+            (tag_id, tag_id, tag_id),
         ).fetchone()
         return row is not None

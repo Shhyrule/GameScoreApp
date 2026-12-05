@@ -27,8 +27,8 @@ class LibraryService:
 
     def add_game(self, game: GameInfo) -> None:
         """添加游戏到游戏库，同步修改数据库"""
-        if not self._library.get_game(game.name) is None:
-            raise RecoverableError(f"(LibraryService.add_game)试图插入重复元素{game.name}")
+        if not self._library.get_game(game.id) is None:
+            raise RecoverableError(f"(LibraryService.add_game)试图插入重复元素{game.id}")
         change:ChangeEvent = self._library.add_game(game)
         self._repo.apply_change_event(change, self._library)
 

@@ -3,7 +3,7 @@ from datetime import date
 
 class GameInfo:
     def __init__(self):
-        self.name:str = ""
+        self.id:str = ""
         self.genre:str = ""
         self.tags:list[str] = []
         self.selected_dimensions: list[str] = []
@@ -15,7 +15,7 @@ class GameInfo:
 
     def __copy__(self):
         new_one:GameInfo = GameInfo()
-        new_one.name = self.name
+        new_one.id = self.id
         new_one.genre = self.genre
         new_one.tags = self.tags.copy()
         new_one.selected_dimensions = self.selected_dimensions.copy()
@@ -30,4 +30,4 @@ class GameInfo:
         return copy.copy(self)
 
     def __str__(self):
-        return f"{self.name} genre:{self.genre} tags:{self.tags} grade:{self.grade}"
+        return f"{self.id} genre:{self.genre} tags:{self.tags} grade:{self.grade}"

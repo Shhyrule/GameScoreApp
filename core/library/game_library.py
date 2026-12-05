@@ -16,23 +16,23 @@ class GameLibrary:
     def get_game(self, game_id: str) -> GameInfo | None:
         """获取对应游戏数据的副本，当且仅当游戏不存在时返回None"""
         for game in self._games:
-            if game.name == game_id:
+            if game.id == game_id:
                 return game.copy()
         return None
 
     def add_game(self, new_game: GameInfo) -> ChangeEvent:
         """在游戏库中添加游戏"""
         self._games.append(new_game.copy())
-        return ChangeEvent(new_game.name, ChangeType.CREATE, EntityType.GAME_INFO)
+        return ChangeEvent(new_game.id, ChangeType.CREATE, EntityType.GAME_INFO)
 
     def remove_game(self, game_id: str) -> tuple[ChangeEvent, list[DimensionChangeList]]|None:
         """从游戏库中移除游戏，当且仅当游戏不存在时返回None"""
         for game in self._games:
-            if game.name  == game_id:
+            if game.id  == game_id:
                 self._games.remove(game)
                 dimension_changes = []
                 for _, dimension in self._dimensions.items():
-                    changes = dimension.remove_game(game.name)
+                    changes = dimension.remove_game(game.id)
                     if not changes is None:
                         dimension_changes += changes
                 return ChangeEvent(game_id, ChangeType.DELETE, EntityType.GAME_INFO), dimension_changes
@@ -76,8 +76,8 @@ class GameLibrary:
     def update_game(self, new_game: GameInfo) -> tuple[ChangeEvent, list[DimensionChangeList]]|None:
         """更新游戏的值，当且仅当游戏不存在时返回None"""
         for i, game in enumerate(self._games):
-            game_id:str = game.name
-            if game_id != new_game.name:
+            game_id:str = game.id
+            if game_id != new_game.id:
                 continue
             old_dimensions:list[str] = self.get_game_dimensions(game)
             new_dimensions:list[str] = self.get_game_dimensions(new_game)
@@ -121,7 +121,7 @@ class GameLibrary:
     def get_game_total_review(self, game_id: str) -> tuple[int, float]|None:
         """获取游戏的总评价"""
         for game in self._games:
-            if game.name != game_id:
+            if game.id != game_id:
                 continue
             main_dimensions:list[str] = self.get_game_main_dimensions(game)
             if main_dimensions is None:

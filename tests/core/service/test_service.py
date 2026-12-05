@@ -14,7 +14,7 @@ def print_games():
 print_games()
 
 game = GameInfo()
-game.name = "埃尔登法环"
+game.id = "埃尔登法环"
 game.genre = "ARPG"
 game.tags = ["game"]
 service.add_game(game)
@@ -39,12 +39,12 @@ comments = [
     ["难度曲线", 0, 0]
 ]
 for comment in comments:
-    service.insert_game_comment(comment[0], game.name, comment[1], comment[2], "")
+    service.insert_game_comment(comment[0], game.id, comment[1], comment[2], "")
 service.update_game(game)
 print_games()
 
 game1 = GameInfo()
-game1.name = "影之刃零"
+game1.id = "影之刃零"
 game1.genre = "ARPG"
 game1.selected_dimensions = ["敌人设计", "美术", "音乐", "世界观", "优化与漏洞修复", ]
 service.add_game(game1)
@@ -58,16 +58,16 @@ comments = [
     ["难度曲线", 2, 0]
 ]
 for comment in comments:
-    service.insert_game_comment(comment[0], game1.name, comment[1], comment[2], "")
-service.insert_game_comment_with_shift("战斗系统深度", game1.name, 1, 0, "")
-service.push_back_game_comment("探索反馈", game1.name, 0, "")
-service.push_back_game_comment("世界观", game1.name, 0, "")
+    service.insert_game_comment(comment[0], game1.id, comment[1], comment[2], "")
+service.insert_game_comment_with_shift("战斗系统深度", game1.id, 1, 0, "")
+service.push_back_game_comment("探索反馈", game1.id, 0, "")
+service.push_back_game_comment("世界观", game1.id, 0, "")
 print_games()
 
 service = build_library_service()
 print_games()
 
 service.remove_game("埃尔登法环")
-service.remove_game(game1.name)
+service.remove_game(game1.id)
 print_games()
 
