@@ -4,6 +4,7 @@ from datetime import date
 class GameInfo:
     def __init__(self):
         self.id:str = ""
+        self.name:str = ""
         self.genre:str = ""
         self.tags:list[str] = []
         self.selected_dimensions: list[str] = []
@@ -16,6 +17,7 @@ class GameInfo:
     def __copy__(self):
         new_one:GameInfo = GameInfo()
         new_one.id = self.id
+        new_one.name = self.name
         new_one.genre = self.genre
         new_one.tags = self.tags.copy()
         new_one.selected_dimensions = self.selected_dimensions.copy()

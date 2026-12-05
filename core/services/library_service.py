@@ -1,10 +1,10 @@
 from core.library.game_library import GameLibrary
-from core.library.library_change import ChangeEvent, DimensionChangeList,ChangeType, EntityType
+from core.library.library_change import ChangeEvent, DimensionChangeList
 from core.models.game_info import GameInfo
 from core.models.evaluation_dimension import EvaluationDimension
 from core.models.game_genre import GameGenre, GameTag
 from core.db.database import GameRepo
-from core.error.error import RecoverableError, FatalError
+from core.error.error import RecoverableError
 
 class LibraryService:
     """用于封装游戏库和数据库的组合逻辑"""
@@ -12,7 +12,7 @@ class LibraryService:
         self._library = library
         self._repo = repo
 
-    def _apply_changes_to_repo(self, event: ChangeEvent, dc_list: list[DimensionChangeList]):
+    def _apply_changes_to_repo(self, event: ChangeEvent, dc_list: list[DimensionChangeList]) -> None:
         self._repo.apply_change_event(event, self._library)
         for dc in dc_list:
             self._repo.apply_dimension_changes(dc)
@@ -27,7 +27,7 @@ class LibraryService:
 
     def add_game(self, game: GameInfo) -> None:
         """添加游戏到游戏库，同步修改数据库"""
-        if not self._library.get_game(game.id) is None:
+        if self._library.get_game(game.id) is not None:
             raise RecoverableError(f"(LibraryService.add_game)试图插入重复元素{game.id}")
         change:ChangeEvent = self._library.add_game(game)
         self._repo.apply_change_event(change, self._library)
@@ -36,7 +36,7 @@ class LibraryService:
         """从游戏库中删除游戏，同步修改数据库"""
         changes = self._library.remove_game(game_id)
         if changes is None:
-            raise RecoverableError(f"(LibararyService.remove_game)要删除的游戏{game_id}不存在")
+            raise RecoverableError(f"(LibraryService.remove_game)要删除的游戏{game_id}不存在")
         change, dc_list = changes
         self._apply_changes_to_repo(change, dc_list)   
 
@@ -44,7 +44,7 @@ class LibraryService:
         """更新游戏库中的游戏，同步修改数据库"""    
         changes = self._library.update_game(game)
         if changes is None:
-            raise RecoverableError(f"(LibararyService.remove_game)要删除的游戏{game.name}不存在")
+            raise RecoverableError(f"(LibraryService.update_game)要更新的游戏{game.id}不存在")
         change, dc_list = changes
         self._apply_changes_to_repo(change, dc_list) 
 
@@ -53,14 +53,14 @@ class LibraryService:
     #region dimensions
     def get_all_dimension_ids(self) -> list[str]:
         """获取所有评价维度的id"""
-        return self._library._dimensions.keys()
+        return list(self._library._dimensions.keys())
 
     def get_dimension(self, dimension_id: str) -> EvaluationDimension | None:
         return self._library.get_dimension(dimension_id)
 
     def insert_game_comment(self, dimension_id:str , game_id: str, tier_index: int, cluster_index: int, comment: str) -> None:
         """将游戏评价为某个维度"""
-        dimension:EvaluationDimension = self._library._dimensions.get(dimension_id)
+        dimension = self._library._dimensions.get(dimension_id)
         if dimension is None:
             raise RecoverableError(f"(LibraryService.insert_game_comment)找不到游戏评价维度{dimension_id}")
         changes = dimension.insert_game(game_id, tier_index, cluster_index, comment)
@@ -70,9 +70,9 @@ class LibraryService:
 
     def insert_game_comment_with_shift(self, dimension_id:str , game_id: str, tier_index: int, cluster_index: int, comment: str) -> None:
         """插入游戏并推下其它游戏"""
-        dimension:EvaluationDimension = self._library._dimensions.get(dimension_id)
+        dimension = self._library._dimensions.get(dimension_id)
         if dimension is None:
-            raise RecoverableError(f"(LibraryService.insert_game_comment_with_shift)找不到游戏评价维度{dimension}")
+            raise RecoverableError(f"(LibraryService.insert_game_comment_with_shift)找不到游戏评价维度{dimension_id}")
         changes = dimension.insert_and_shift_clusters(game_id, tier_index, cluster_index, comment)
         if changes is None:
             raise RecoverableError(f"(LibraryService.insert_game_comment_with_shift)({tier_index}, {cluster_index})不存在")
@@ -81,9 +81,9 @@ class LibraryService:
 
     def push_back_game_comment(self, dimension_id: str, game_id: str, tier_index: int, comment: str) -> None:
         """插入游戏到维度某挡位的底部并新建簇"""
-        dimension:EvaluationDimension = self._library._dimensions.get(dimension_id)
+        dimension = self._library._dimensions.get(dimension_id)
         if dimension is None:
-            raise RecoverableError(f"(LibraryService.push_back_game_comment)找不到游戏评价维度{dimension}")
+            raise RecoverableError(f"(LibraryService.push_back_game_comment)找不到游戏评价维度{dimension_id}")
         change = dimension.insert_and_create_worst_cluster(game_id, tier_index, comment)
         if change is None:
             raise RecoverableError(f"(LibraryService.push_back_game_comment)不存在挡位{tier_index}")
@@ -92,7 +92,7 @@ class LibraryService:
     def build_dimension(self, dimension_id: str) -> None:
         """新建一个空的评价维度"""
         if dimension_id in self._library._dimensions.keys():
-            raise RecoverableError(f"(LibrarySevice.build_dimension)试图创建重复的评价维度{dimension_id}")
+            raise RecoverableError(f"(LibraryService.build_dimension)试图创建重复的评价维度{dimension_id}")
         change = self._library.create_dimension(dimension_id)
         self._repo.apply_change_event(change, self._library)
         
@@ -101,7 +101,7 @@ class LibraryService:
     #region genre
 
     def get_all_game_genre_ids(self) -> list[str]:
-        return self._library._game_genres.keys()
+        return list(self._library._game_genres.keys())
 
     def get_game_genre(self, genre_id: str) -> None | GameGenre:
         return self._library.get_game_genre(genre_id)
@@ -121,7 +121,7 @@ class LibraryService:
 
     def update_game_genre(self, new_genre: GameGenre) -> None:
         """更新游戏类型""" 
-        change:ChangeEvent = self._library.update_game_genre(new_genre)
+        change = self._library.update_game_genre(new_genre)
         if change is None:
             raise RecoverableError(f"(LibraryService.update_game_genre){new_genre.name}不存在")
         self._repo.apply_change_event(change, self._library)
@@ -130,7 +130,7 @@ class LibraryService:
         """尝试删除游戏类型"""
         if self._library.get_game_genre(genre_id) is None:
             raise RecoverableError(f"(LibraryService.remove_game_genre){genre_id}不存在")
-        change: ChangeEvent = self._library.remove_game_genre(genre_id)
+        change = self._library.remove_game_genre(genre_id)
         if change is None:
             raise RecoverableError(f"(LibraryService.remove_game_genre)无法安全地删除{genre_id}")
         self._repo.apply_change_event(change, self._library)
@@ -140,7 +140,7 @@ class LibraryService:
     
     #region tag
     def get_all_game_tag_ids(self) -> list[str]:
-        return self._library._game_tags.keys()
+        return list(self._library._game_tags.keys())
 
     def get_game_tag(self, tag_id: str) -> GameTag | None:
         return self._library.get_game_tag(tag_id)
@@ -148,7 +148,7 @@ class LibraryService:
     def add_game_tag(self, new_tag: GameTag) -> None:
         """添加游戏标签"""
         if not self._library.get_game_tag(new_tag.name) is None:
-            raise RecoverableError(f"(LibararyService.add_game_tag)试图插入重复元素{new_tag.name}")
+            raise RecoverableError(f"(LibraryService.add_game_tag)试图插入重复元素{new_tag.name}")
         change = self._library.add_game_tag(new_tag)
         self._repo.apply_change_event(change, self._library)
 

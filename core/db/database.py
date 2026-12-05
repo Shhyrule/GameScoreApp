@@ -24,6 +24,7 @@ _SELECTED_DIMENSION_COUNT = 5
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS Game (
     id TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
     genre TEXT NOT NULL,
     selected_dimension1 TEXT NOT NULL DEFAULT '',
     selected_dimension2 TEXT NOT NULL DEFAULT '',
@@ -163,6 +164,7 @@ class GameRepo:
             row["name"] for row in self._connection.execute("PRAGMA table_info(Game)")
         }
         game_additions = [
+            ("name", "TEXT NOT NULL DEFAULT ''"),
             ("score", "REAL NOT NULL DEFAULT 0"),
             ("comment", "TEXT NOT NULL DEFAULT ''"),
             ("last_game_time", "DATE"),
@@ -195,6 +197,8 @@ class GameRepo:
                     self._connection.execute(
                         f"ALTER TABLE Dimension ADD COLUMN {column} {definition}"
                     )
+            if "name" not in game_columns:
+                self._connection.execute("UPDATE Game SET name = id")
 
     def _backfill_dimension_ids(self) -> None:
         with self._connection:
@@ -417,7 +421,7 @@ class GameRepo:
         games: list[GameInfo] = []
         rows = self._connection.execute(
             """
-            SELECT id, genre,
+            SELECT id, name, genre,
                    selected_dimension1, selected_dimension2, selected_dimension3,
                    selected_dimension4, selected_dimension5,
                    grade, score, comment, last_game_time, game_time
@@ -427,6 +431,7 @@ class GameRepo:
         for row in rows:
             game = GameInfo()
             game.id = row["id"]
+            game.name = row["name"]
             game.genre = row["genre"]
             game.tags = tags_by_game.get(game.id, [])
             game.selected_dimensions = [
@@ -463,12 +468,12 @@ class GameRepo:
             self._connection.execute(
                 """
                 INSERT INTO Game (
-                    id, genre,
+                    id, name, genre,
                     selected_dimension1, selected_dimension2, selected_dimension3,
                     selected_dimension4, selected_dimension5,
                     grade, score, comment, last_game_time, game_time
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 self._game_values(game),
             )
@@ -476,7 +481,7 @@ class GameRepo:
             cursor = self._connection.execute(
                 """
                 UPDATE Game
-                SET genre = ?,
+                SET name = ?, genre = ?,
                     selected_dimension1 = ?, selected_dimension2 = ?,
                     selected_dimension3 = ?, selected_dimension4 = ?,
                     selected_dimension5 = ?, grade = ?,
@@ -625,11 +630,12 @@ class GameRepo:
     def _game_values(
         self, game: GameInfo
     ) -> tuple[
-        str, str, str, str, str, str, str, int, float, str, str | None, float
+        str, str, str, str, str, str, str, str, int, float, str, str | None, float
     ]:
         selected = self._selected_dimension_values(game)
         return (
             game.id,
+            game.name,
             game.genre,
             selected[0],
             selected[1],

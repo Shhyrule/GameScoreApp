@@ -1,3 +1,5 @@
+#注意：由于core模块经过改动，此测试不保证依然有效
+
 # -*- coding: utf-8 -*-
 """
 test_insert_flow.py
