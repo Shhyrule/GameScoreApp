@@ -64,6 +64,7 @@ class GameInfoWidget(GRSubWidget):
         self.ui.lastGameTimeDateEdit.setDate(qdate)
         self.ui.gameTimeDoubleSpinBox.setValue(game.game_time)
         self.ui.genrePushButton.setText(game.genre)
+        self.ui.totalCommentTextEdit.setText(game.comment)
         for buttom in self.tag_buttoms:
             buttom.close()
             buttom.deleteLater()
