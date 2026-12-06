@@ -31,6 +31,7 @@ class GameLibraryWidget(GRSubWidget):
         for label in self.gi_labels:
             label.close()
             label.deleteLater()
+        self.gi_labels.clear()
         for game in service.get_all_games():
             label = GameInfoLabel(self)
             label.set_game_info(game)
