@@ -109,13 +109,6 @@
        </item>
       </layout>
      </item>
-     <item>
-      <widget class="Line" name="line_2">
-       <property name="orientation">
-        <enum>Qt::Orientation::Horizontal</enum>
-       </property>
-      </widget>
-     </item>
     </layout>
    </item>
   </layout>

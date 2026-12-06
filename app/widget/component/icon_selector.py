@@ -2,7 +2,7 @@ import os
 import shutil
 from pathlib import Path
 
-from PyQt6.QtCore import QMimeData, Qt
+from PyQt6.QtCore import QMimeData, Qt, QRectF
 from PyQt6.QtGui import (
     QColor,
     QDragEnterEvent,
@@ -15,6 +15,7 @@ from PyQt6.QtGui import (
     QPainter,
     QPen,
     QPixmap,
+    QPainterPath
 )
 from PyQt6.QtWidgets import QFileDialog, QMessageBox, QWidget
 
@@ -33,7 +34,6 @@ def _get_supported_suffixes() -> tuple[str, ...]:
         for fmt in QImageWriter.supportedImageFormats()
     }
     return tuple(f".{suffix}" for suffix in sorted(readable & writable))
-
 
 _SUPPORTED_SUFFIXES = _get_supported_suffixes()
 _IMAGE_FILTER = "图片 (" + " ".join(f"*{suffix}" for suffix in _SUPPORTED_SUFFIXES) + ")"
@@ -126,6 +126,10 @@ class IconSelector(QWidget):
                 )
                 x = rect.x() + (rect.width() - scaled.width()) // 2
                 y = rect.y() + (rect.height() - scaled.height()) // 2
+                image_rect = QRectF(x, y, scaled.width(), scaled.height())
+                clip_path = QPainterPath()
+                clip_path.addRoundedRect(image_rect, 6, 6)
+                painter.setClipPath(clip_path)
                 painter.drawPixmap(x, y, scaled)
                 painter.end()
                 return
@@ -136,7 +140,7 @@ class IconSelector(QWidget):
         painter.drawText(
             rect,
             Qt.AlignmentFlag.AlignCenter,
-            "点击或拖入\n图片",
+            "+",
         )
         painter.end()
 

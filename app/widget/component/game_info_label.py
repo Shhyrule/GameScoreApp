@@ -1,5 +1,6 @@
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QWidget
+from PyQt6.QtGui import QMouseEvent
 
 from datetime import date
 
@@ -18,36 +19,33 @@ GRADE_LABEL_SETTING = [
 ]
 
 class GameInfoLabel(QWidget):
+    clicked = pyqtSignal(str)
     def __init__(self, /, parent = None, flags = Qt.WindowType.Widget):
         super().__init__(parent, flags)
 
         self.ui = Ui_Form()
         self.ui.setupUi(self)
 
-        self.setMinimumHeight(100)
-        self.setMinimumWidth(400)
+        self.setMinimumHeight(70)
+        self.setMinimumWidth(300)
 
         self.icon_selector = IconSelector(self)
         self.icon_selector.width_height_radio = 2
         self.icon_selector.icon_prefix = "GameIcon"
         self.icon_selector.refresh_icon()
-        self.icon_selector.setFixedWidth(160)
-        self.icon_selector.setFixedHeight(80)
+        self.icon_selector.setFixedWidth(120)
+        self.icon_selector.setFixedHeight(60)
         self.icon_selector.setEnabled(False)
         self.icon_selector.setAcceptDrops(False)
         self.icon_selector.setToolTip(None)
         self.ui.iconVerticalLayout.addWidget(self.icon_selector)
 
-        game = GameInfo()
-        game.id = "20261206155326"
-        game.name = "Pvz"
-        game.genre = "XXO"
-        game.game_time = 3.1215926
-        game.last_game_time = date.today()
-        game.grade = 3
-        self.set_game_info(game)
+    def get_game_id(self) -> str:
+        """获取游戏的id"""
+        return self.icon_selector.icon_name
 
     def set_game_info(self, game: GameInfo) -> None:
+        """根据游戏信息更新游戏标签"""
         self.icon_selector.icon_name = game.id
         self.icon_selector.refresh_icon()
         self.ui.nameLabel.setText(game.name)
@@ -61,3 +59,9 @@ class GameInfoLabel(QWidget):
             self.ui.scoreLabel.show()
             self.ui.scoreLabel.setText(GRADE_LABEL_SETTING[game.grade][0])
             self.ui.scoreLabel.setStyleSheet(GRADE_LABEL_SETTING[game.grade][1])
+
+    def mousePressEvent(self, event: QMouseEvent | None):
+        if event is not None and event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self.icon_selector.icon_name)
+        if event is not None:
+            super().mousePressEvent(event)

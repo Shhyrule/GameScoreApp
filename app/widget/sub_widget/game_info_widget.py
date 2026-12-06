@@ -55,6 +55,9 @@ class GameInfoWidget(GRSubWidget):
         """重设游戏信息"""
         self.game_info = game.copy()
 
+        self.icon_selector.icon_name = game.id
+        self.icon_selector.refresh_icon()
+
         self.ui.nameLineEdit.setText(game.name)
         pdate = game.last_game_time
         qdate = QDate(pdate.year, pdate.month, pdate.day)
