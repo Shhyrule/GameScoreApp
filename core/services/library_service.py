@@ -26,6 +26,18 @@ class LibraryService:
         """获取对应游戏的副本，当且仅当游戏不存在时返回None"""
         return self._library.get_game(game_id)
 
+    def get_game_dimensions(self, game: GameInfo) -> list[str] | None:
+        """获取游戏的所有评价维度"""
+        return self._library.get_game_dimensions(game)
+
+    def get_game_main_dimensions(self, game: GameInfo) -> list[str] | None:
+        """获取游戏的主要评价维度"""
+        return self._library.get_game_main_dimensions(game)
+
+    def get_game_sub_dimensions(self, game: GameInfo) -> list[str] | None:
+        """获取游戏的可选评价维度"""
+        return self._library.get_game_sub_dimensions(game)
+
     def add_game(self, game: GameInfo) -> None:
         """添加游戏到游戏库，同步修改数据库"""
         if self._library.get_game(game.id) is not None:
