@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import QDialog, QListWidgetItem, QLabel
 from app.ui.component.genre_select_dialog_ui import Ui_Dialog
 
 from core.services.library_service import LibraryService
-from app.widget.config import ROUNDED_LABEL_STYLESHEET
+from app.widget.config import BLUE_ROUNDED_LABEL_STYLESHEET as ROUNDED_LABEL_STYLESHEET
 
 class GameGenreSelectDialog(QDialog):
     def __init__(self, /, parent = None, flags = Qt.WindowType.Dialog):

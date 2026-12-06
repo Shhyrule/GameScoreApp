@@ -1,4 +1,4 @@
-from PyQt6.QtCore import Qt, QSize, QDate, pyqtSlot, QTimer
+from PyQt6.QtCore import Qt, QSize, QDate, pyqtSlot, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QDialog, QMessageBox, QPushButton
 from datetime import datetime, date
@@ -10,12 +10,13 @@ from app.widget.component.icon_selector import IconSelector
 
 from core.services.library_service import LibraryService
 from core.models.game_info import GameInfo
-from core.error.error import RecoverableError
 from app.resources.recource_path import get_res_path
 from app.widget.component.game_genre_select_dialog import GameGenreSelectDialog
 
 class GameInfoWidget(GRSubWidget):
     """用来编辑游戏信息的基础窗口"""
+    gameEdited = pyqtSignal()
+
     def __init__(self, /, parent = None, flags = Qt.WindowType.Widget):
         super().__init__(parent, flags)
 
@@ -30,11 +31,13 @@ class GameInfoWidget(GRSubWidget):
 
         self.ui.lastGameTimeDateEdit.setDate(QDate.currentDate())
 
+        self.ui.gameTimeDoubleSpinBox.setMinimum(0)
+
         self.ui.genrePushButton.setText("未选择")
         self.genreSelectDialog = GameGenreSelectDialog(self)
         self.ui.genrePushButton.clicked.connect(self._on_genrePushButton_clicked)
 
-        self.tag_buttoms = []
+        self.tag_buttoms:list[QPushButton] = []
         self.ui.pushButtomNewTag.setText("")
         self.ui.pushButtomNewTag.setFixedSize(QSize(30, 30))
         self.ui.pushButtomNewTag.setIconSize(QSize(30, 30))
@@ -47,6 +50,27 @@ class GameInfoWidget(GRSubWidget):
   
         self.game_info:GameInfo = GameInfo()
         self.service:LibraryService
+
+    def set_game_info(self, game: GameInfo) -> None:
+        """重设游戏信息"""
+        self.game_info = game.copy()
+
+        self.ui.nameLineEdit.setText(game.name)
+        pdate = game.last_game_time
+        qdate = QDate(pdate.year, pdate.month, pdate.day)
+        self.ui.lastGameTimeDateEdit.setDate(qdate)
+        self.ui.gameTimeDoubleSpinBox.setValue(game.game_time)
+        self.ui.genrePushButton.setText(game.genre)
+        for buttom in self.tag_buttoms:
+            buttom.close()
+            buttom.deleteLater()
+        self.tag_buttoms.clear()
+        self.game_info.tags.clear()
+
+        game.tags.remove("game")
+        for tag_id in game.tags:
+            self._add_tag(tag_id)
+        game.tags.append("game")
     
     def init_sub_widget(self, service:LibraryService) -> None:
         super().init_sub_widget(service)
@@ -68,6 +92,18 @@ class GameInfoWidget(GRSubWidget):
             self.ui.genrePushButton.setText(genre_id)
             self.game_info.genre = genre_id
 
+    def _add_tag(self, tag_id: str) -> None:
+        tag_cnt = len(self.game_info.tags)
+        new_buttom = QPushButton()
+        new_buttom.setText(tag_id)
+        new_buttom.clicked.connect(lambda checked = False, i=tag_cnt:self._on_tagPushButtom_clicked(i))
+        self.ui.horizontalLayoutTagButtom.addWidget(new_buttom)
+        self.tag_buttoms.append(new_buttom)
+        self.ui.scrollArea.widget().adjustSize()
+        QTimer.singleShot(0, lambda: self.ui.scrollArea.horizontalScrollBar().setValue(self.ui.scrollArea.horizontalScrollBar().maximum()))
+        
+        self.game_info.tags.append(tag_id)
+
     @pyqtSlot()
     def _on_pushButtomNewTag_clicked(self):
         self.tagSelectDialog.clear_select()
@@ -77,16 +113,8 @@ class GameInfoWidget(GRSubWidget):
             if tag_id in self.game_info.tags:
                 QMessageBox.warning(self, "错误", "不能包含重复tag")
                 return
-            tag_cnt = len(self.game_info.tags)
-            new_buttom = QPushButton()
-            new_buttom.setText(tag_id)
-            new_buttom.clicked.connect(lambda checked = False, i=tag_cnt:self._on_tagPushButtom_clicked(i))
-            self.ui.horizontalLayoutTagButtom.addWidget(new_buttom)
-            self.tag_buttoms.append(new_buttom)
-            self.ui.scrollArea.widget().adjustSize()
-            QTimer.singleShot(0, lambda: self.ui.scrollArea.horizontalScrollBar().setValue(self.ui.scrollArea.horizontalScrollBar().maximum()))
-
-            self.game_info.tags.append(tag_id)
+            self._add_tag(tag_id)
+            
 
     def _on_tagPushButtom_clicked(self, tag_cnt: int):
         self.tagSelectDialog.clear_select()
@@ -110,11 +138,16 @@ class GameInfoWidget(GRSubWidget):
         self.game_info.last_game_time = pydate
         self.game_info.game_time = self.ui.gameTimeDoubleSpinBox.value()
         self.game_info.comment = self.ui.totalCommentTextEdit.toPlainText()
-        self.game_info.tags.append("game")
+        if not "game" in self.game_info.tags:
+            self.game_info.tags.append("game") 
 
-        try:
+        if self.service.get_game(self.game_info.id) is None:
             self.service.add_game(self.game_info)
-        except RecoverableError as e:
-            QMessageBox.information(self, "错误", e.message)
+            QMessageBox.information(self, "成功", "创建成功！")
         else:
-            QMessageBox.information(self, "ciallo", f"{self.game_info.name}创建成功")
+            self.service.update_game(self.game_info)
+            QMessageBox.information(self, "成功", "修改成功!")
+
+        self.game_info.tags.remove("game")
+
+        self.gameEdited.emit()

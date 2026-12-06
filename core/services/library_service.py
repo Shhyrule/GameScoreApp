@@ -23,6 +23,7 @@ class LibraryService:
         return [game.copy() for game in self._library._games]
 
     def get_game(self, game_id: str) -> GameInfo | None:
+        """获取对应游戏的副本，当且仅当游戏不存在时返回None"""
         return self._library.get_game(game_id)
 
     def add_game(self, game: GameInfo) -> None:

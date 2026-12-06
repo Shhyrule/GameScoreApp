@@ -111,11 +111,9 @@ class IconSelector(QWidget):
 
     def paintEvent(self, event: QPaintEvent | None) -> None:
         painter = QPainter(self)
+
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = self.rect().adjusted(1, 1, -1, -1)
-
-        painter.setPen(QPen(QColor(150, 150, 150), 1, Qt.PenStyle.DashLine))
-        painter.drawRoundedRect(rect, 6, 6)
 
         if self._icon_path is not None and self._icon_path.is_file():
             pixmap = QPixmap(str(self._icon_path))
@@ -131,6 +129,9 @@ class IconSelector(QWidget):
                 painter.drawPixmap(x, y, scaled)
                 painter.end()
                 return
+        
+        painter.setPen(QPen(QColor(150, 150, 150), 1, Qt.PenStyle.DashLine))
+        painter.drawRoundedRect(rect, 6, 6)
 
         painter.drawText(
             rect,
