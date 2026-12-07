@@ -19,6 +19,7 @@ GRADE_LABEL_SETTING = [
 ]
 
 class GameInfoLabel(QWidget):
+    """用于显示游戏简要信息的标签类。可用于按钮"""
     clicked = pyqtSignal(str)
     def __init__(self, /, parent = None, flags = Qt.WindowType.Widget):
         super().__init__(parent, flags)

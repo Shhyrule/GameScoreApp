@@ -1,4 +1,4 @@
-from PyQt6.QtCore import Qt, QSize, QDate, pyqtSlot, QTimer, pyqtSignal
+from PyQt6.QtCore import Qt, QSize, QDate, pyqtSlot, QTimer, pyqtSignal, QPoint
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QDialog, QMessageBox, QPushButton
 from datetime import datetime, date
@@ -32,6 +32,7 @@ class GameInfoWidget(GRSubWidget):
         self.ui.lastGameTimeDateEdit.setDate(QDate.currentDate())
 
         self.ui.gameTimeDoubleSpinBox.setMinimum(0)
+        self.ui.gameTimeDoubleSpinBox.setMaximum(1e7)
 
         self.ui.genrePushButton.setText("未选择")
         self.genreSelectDialog = GameGenreSelectDialog(self)
@@ -71,17 +72,19 @@ class GameInfoWidget(GRSubWidget):
         self.tag_buttoms.clear()
         self.game_info.tags.clear()
 
-        game.tags.remove("game")
-        for tag_id in game.tags:
-            self._add_tag(tag_id)
-        game.tags.append("game")
+        tag_ids = game.tags.copy()
+        for tag_id in tag_ids:
+            if tag_id != "game":
+                self._add_tag(tag_id)
     
     def init_sub_widget(self, service:LibraryService) -> None:
         super().init_sub_widget(service)
         self.service = service
 
-        self.game_info = GameInfo()
-        self.game_info.id = datetime.now().strftime("%Y%m%d%H%M%S")
+        game_info = GameInfo()
+        game_info.last_game_time = date.today()
+        game_info.id = datetime.now().strftime("%Y%m%d%H%M%S")
+        self.set_game_info(game_info)
 
         self.icon_selector.icon_name = self.game_info.id
 
@@ -100,13 +103,23 @@ class GameInfoWidget(GRSubWidget):
         tag_cnt = len(self.game_info.tags)
         new_buttom = QPushButton()
         new_buttom.setText(tag_id)
-        new_buttom.clicked.connect(lambda checked = False, i=tag_cnt:self._on_tagPushButtom_clicked(i))
+        new_buttom.clicked.connect(lambda checked = False, tag_id = tag_id:self._on_tagPushButtom_clicked(tag_id))
+        new_buttom.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        new_buttom.customContextMenuRequested.connect(lambda point, tag_id = tag_id:self._on_tagButton_rightClicked(tag_id))
         self.ui.horizontalLayoutTagButtom.addWidget(new_buttom)
         self.tag_buttoms.append(new_buttom)
         self.ui.scrollArea.widget().adjustSize()
         QTimer.singleShot(0, lambda: self.ui.scrollArea.horizontalScrollBar().setValue(self.ui.scrollArea.horizontalScrollBar().maximum()))
         
         self.game_info.tags.append(tag_id)
+
+    def _on_tagButton_rightClicked(self, tag_id: str):
+        self.game_info.tags.remove(tag_id)
+        for button in self.tag_buttoms:
+            if button.text() == tag_id:
+                button.close()
+                button.deleteLater()
+                self.tag_buttoms.remove(button)
 
     @pyqtSlot()
     def _on_pushButtomNewTag_clicked(self):
@@ -120,16 +133,23 @@ class GameInfoWidget(GRSubWidget):
             self._add_tag(tag_id)
             
 
-    def _on_tagPushButtom_clicked(self, tag_cnt: int):
+    def _on_tagPushButtom_clicked(self, tag_id: str):
         self.tagSelectDialog.clear_select()
         result = self.tagSelectDialog.exec()
-        tag_id:str = self.tagSelectDialog.selected_id
-        if result == QDialog.DialogCode.Accepted and tag_id:
-            if any(ti for i, ti in enumerate(self.game_info.tags) if ti == tag_id and i != tag_cnt):
+        new_tag_id:str = self.tagSelectDialog.selected_id
+        if tag_id == new_tag_id:
+            return 
+        if result == QDialog.DialogCode.Accepted:
+            if any(ti for i, ti in enumerate(self.game_info.tags) if ti == new_tag_id):
                 QMessageBox.warning(self, "错误", "不允许重复标签")
                 return
-            self.tag_buttoms[tag_cnt].setText(tag_id)
-            self.game_info.tags[tag_cnt] = tag_id
+            self.game_info.tags.remove(tag_id)
+            self.game_info.tags.append(new_tag_id)
+            for button in self.tag_buttoms:
+                if button.text() == tag_id:
+                    button.setText(new_tag_id)
+                    button.clicked.disconnect()
+                    button.clicked.connect(lambda checked = False, tag_id = new_tag_id:self._on_tagPushButtom_clicked(tag_id))
 
     @pyqtSlot()
     def _on_ensurePushButtom_clicked(self):

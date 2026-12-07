@@ -12,6 +12,10 @@ class LibraryService:
         self._library = library
         self._repo = repo
 
+    def apply_dimension_changes(self, dc_list: list[DimensionChangeList]) -> None:
+        for dc in dc_list:
+            self._repo.apply_dimension_changes(dc)
+
     def _apply_changes_to_repo(self, event: ChangeEvent, dc_list: list[DimensionChangeList]) -> None:
         self._repo.apply_change_event(event, self._library)
         for dc in dc_list:
@@ -89,7 +93,7 @@ class LibraryService:
         self._apply_changes_to_repo(change, dc_list)   
 
     def update_game(self, game: GameInfo) -> None:
-        """更新游戏库中的游戏，同步修改数据库"""    
+        """更新游戏库中的游戏，同步修改数据库。会自动更新游戏的总评"""    
         changes = self._library.update_game(game)
         if changes is None:
             raise RecoverableError(f"(LibraryService.update_game)要更新的游戏{game.id}不存在")
