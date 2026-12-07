@@ -1,5 +1,6 @@
 from core.db.database import GameRepo
 from core.library.game_library import GameLibrary
+from core.models.game_info import GameInfo
 import core.models.config as config
 
 
@@ -20,11 +21,13 @@ def load_game_library(repo: GameRepo, library: GameLibrary) -> None:
         if dimension is not None:
             dimension.description = description
 
-    for game in repo.load_games():
+    games = repo.load_games()
+    for game in games:
         if library.get_game(game.id) is None:
             library.add_game(game)
 
     _load_game_dimensions(repo, library)
+    _derive_ready_games(library, games)
 
 
 def _load_game_dimensions(repo: GameRepo, library: GameLibrary) -> None:
@@ -42,15 +45,16 @@ def _load_game_dimensions(repo: GameRepo, library: GameLibrary) -> None:
         tier_clusters: list[list[list[str]]] = [
             [[]] for _ in range(config.TIER_NUM)
         ]
+        ready_games: list[str] = []
         comments: dict[str, str] = {}
         for game_id, tier, cluster, comment in rows:
-            if not 0 <= tier < config.TIER_NUM:
+            if tier == -1 and cluster == -1:
+                ready_games.append(game_id)
+                comments[game_id] = comment
+                continue
+            if not 0 <= tier < config.TIER_NUM or cluster < 0:
                 raise ValueError(
-                    f"游戏 {game_id} 在维度 {dimension_id} 的分档 {tier} 越界"
-                )
-            if cluster < 0:
-                raise ValueError(
-                    f"游戏 {game_id} 在维度 {dimension_id} 的分簇 {cluster} 越界"
+                    f"游戏 {game_id} 在维度 {dimension_id} 的挡位/簇越界: ({tier}, {cluster})"
                 )
             while len(tier_clusters[tier]) <= cluster:
                 tier_clusters[tier].append([])
@@ -58,4 +62,24 @@ def _load_game_dimensions(repo: GameRepo, library: GameLibrary) -> None:
             comments[game_id] = comment
 
         dimension.tier_clusters = tier_clusters
+        dimension.ready_games = ready_games
         dimension.comments = comments
+
+
+def _derive_ready_games(library: GameLibrary, games: list[GameInfo]) -> None:
+    """为旧数据补全未评分游戏：游戏属于该维度但既未评分也不在 ready。"""
+    for game in games:
+        dimension_ids = library.get_game_dimensions(game)
+        if dimension_ids is None:
+            continue
+        seen: set[str] = set()
+        for dimension_id in dimension_ids:
+            if dimension_id in seen:
+                continue
+            seen.add(dimension_id)
+            dimension = library.get_dimension(dimension_id)
+            if dimension is None:
+                continue
+            if dimension.get_game_evaluation(game.id) is not None:
+                continue
+            dimension.ready_games.append(game.id)

@@ -251,63 +251,19 @@ class GameRepo:
             handler(event, library)
 
     def apply_dimension_changes(self, change: DimensionChangeList) -> None:
-        """应用维度评价变更；DELETE 在记录不存在时视为已删除。"""
-        if change.change_type is not ChangeType.DELETE and (
-            change.tier_index < 0 or change.cluster_index < 0
-        ):
-            raise ValueError("tier_index 和 cluster_index 不能为负数")
+        """应用维度评价变更；tier=-1/cluster=-1 表示未评分。DELETE 视为幂等。"""
+        if change.change_type is not ChangeType.DELETE:
+            ready = change.tier_index == -1 and change.cluster_index == -1
+            rated = change.tier_index >= 0 and change.cluster_index >= 0
+            if not ready and not rated:
+                raise ValueError("tier/cluster 必须同时为 -1 或同时为非负数")
 
         with self._connection:
             for game_id in change.game_ids:
                 if change.change_type is ChangeType.CREATE:
-                    self._connection.execute(
-                        """
-                        INSERT INTO Game_Dimension
-                            (game_id, dimension, tier, cluster, comment)
-                        VALUES (?, ?, ?, ?, ?)
-                        """,
-                        (
-                            game_id,
-                            change.dimension_id,
-                            change.tier_index,
-                            change.cluster_index,
-                            change.comment or "",
-                        ),
-                    )
+                    self._apply_dimension_create(change, game_id)
                 elif change.change_type is ChangeType.UPDATE:
-                    if change.comment is None:
-                        cursor = self._connection.execute(
-                            """
-                            UPDATE Game_Dimension
-                            SET tier = ?, cluster = ?
-                            WHERE game_id = ? AND dimension = ?
-                            """,
-                            (
-                                change.tier_index,
-                                change.cluster_index,
-                                game_id,
-                                change.dimension_id,
-                            ),
-                        )
-                    else:
-                        cursor = self._connection.execute(
-                            """
-                            UPDATE Game_Dimension
-                            SET tier = ?, cluster = ?, comment = ?
-                            WHERE game_id = ? AND dimension = ?
-                            """,
-                            (
-                                change.tier_index,
-                                change.cluster_index,
-                                change.comment,
-                                game_id,
-                                change.dimension_id,
-                            ),
-                        )
-                    if cursor.rowcount == 0:
-                        raise ValueError(
-                            f"游戏 {game_id} 在维度 {change.dimension_id} 上没有可更新的评价"
-                        )
+                    self._apply_dimension_update(change, game_id)
                 elif change.change_type is ChangeType.DELETE:
                     self._connection.execute(
                         "DELETE FROM Game_Dimension WHERE game_id = ? AND dimension = ?",
@@ -315,6 +271,84 @@ class GameRepo:
                     )
                 else:
                     raise ValueError(f"不支持的变化类型: {change.change_type}")
+
+    def _apply_dimension_create(self, change: DimensionChangeList, game_id: str) -> None:
+        comment = change.comment or ""
+        row = self._connection.execute(
+            "SELECT tier FROM Game_Dimension WHERE game_id = ? AND dimension = ?",
+            (game_id, change.dimension_id),
+        ).fetchone()
+        if row is None:
+            self._connection.execute(
+                """
+                INSERT INTO Game_Dimension
+                    (game_id, dimension, tier, cluster, comment)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (game_id, change.dimension_id, change.tier_index, change.cluster_index, comment),
+            )
+            return
+
+        if row["tier"] != -1:
+            raise ValueError(f"游戏 {game_id} 在维度 {change.dimension_id} 已有评分")
+        self._connection.execute(
+            """
+            UPDATE Game_Dimension
+            SET tier = ?, cluster = ?, comment = ?
+            WHERE game_id = ? AND dimension = ?
+            """,
+            (change.tier_index, change.cluster_index, comment, game_id, change.dimension_id),
+        )
+
+    def _apply_dimension_update(self, change: DimensionChangeList, game_id: str) -> None:
+        if change.tier_index == -1:
+            comment = change.comment or ""
+            row = self._connection.execute(
+                "SELECT 1 FROM Game_Dimension WHERE game_id = ? AND dimension = ?",
+                (game_id, change.dimension_id),
+            ).fetchone()
+            if row is None:
+                self._connection.execute(
+                    """
+                    INSERT INTO Game_Dimension
+                        (game_id, dimension, tier, cluster, comment)
+                    VALUES (?, ?, -1, -1, ?)
+                    """,
+                    (game_id, change.dimension_id, comment),
+                )
+            else:
+                self._connection.execute(
+                    """
+                    UPDATE Game_Dimension
+                    SET tier = -1, cluster = -1, comment = ?
+                    WHERE game_id = ? AND dimension = ?
+                    """,
+                    (comment, game_id, change.dimension_id),
+                )
+            return
+
+        if change.comment is None:
+            cursor = self._connection.execute(
+                """
+                UPDATE Game_Dimension
+                SET tier = ?, cluster = ?
+                WHERE game_id = ? AND dimension = ?
+                """,
+                (change.tier_index, change.cluster_index, game_id, change.dimension_id),
+            )
+        else:
+            cursor = self._connection.execute(
+                """
+                UPDATE Game_Dimension
+                SET tier = ?, cluster = ?, comment = ?
+                WHERE game_id = ? AND dimension = ?
+                """,
+                (change.tier_index, change.cluster_index, change.comment, game_id, change.dimension_id),
+            )
+        if cursor.rowcount == 0:
+            raise ValueError(
+                f"游戏 {game_id} 在维度 {change.dimension_id} 上没有可更新的评价"
+            )
 
     def load_genres(self) -> list[GameGenre]:
         """读取全部游戏类型及其描述、主/次评价维度。"""

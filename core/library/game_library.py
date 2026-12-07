@@ -111,7 +111,7 @@ class GameLibrary:
             return change, dimension_changes
         return None
 
-    def get_game_dimensional_evaluation(self, game_id: str, dimension_id: str) -> tuple[int, int, float]|None:
+    def get_game_dimensional_evaluation(self, game_id: str, dimension_id: str) -> tuple[int, int, float | None]|None:
         """获取游戏在某个维度的分评"""
         dimension:EvaluationDimension = self._dimensions.get(dimension_id)
         if dimension is None:

@@ -17,6 +17,37 @@ class LibraryService:
         for dc in dc_list:
             self._repo.apply_dimension_changes(dc)
 
+    def _get_game_dimension_ids(self, game: GameInfo) -> list[str]:
+        dimension_ids = self._library.get_game_dimensions(game)
+        if dimension_ids is None:
+            return []
+        seen: set[str] = set()
+        result: list[str] = []
+        for dimension_id in dimension_ids:
+            if dimension_id in seen:
+                continue
+            seen.add(dimension_id)
+            result.append(dimension_id)
+        return result
+
+    def _ensure_dimension(self, dimension_id: str) -> EvaluationDimension | None:
+        dimension = self._library.get_dimension(dimension_id)
+        if dimension is not None:
+            return dimension
+        change = self._library.create_dimension(dimension_id)
+        self._repo.apply_change_event(change, self._library)
+        return self._library.get_dimension(dimension_id)
+
+    def _add_game_to_ready(self, game_id: str, dimension_id: str) -> None:
+        dimension = self._ensure_dimension(dimension_id)
+        if dimension is None:
+            raise RecoverableError(
+                f"(LibraryService._add_game_to_ready)无法创建评价维度{dimension_id}"
+            )
+        change = dimension.add_ready_game(game_id)
+        if change is not None:
+            self._repo.apply_dimension_changes(change)
+
     #region game
     def get_all_games(self) -> list[GameInfo]:
         """拷贝所有游戏信息"""
@@ -44,6 +75,10 @@ class LibraryService:
             raise RecoverableError(f"(LibraryService.add_game)试图插入重复元素{game.id}")
         change:ChangeEvent = self._library.add_game(game)
         self._repo.apply_change_event(change, self._library)
+        added_game = self._library.get_game(game.id)
+        if added_game is not None:
+            for dimension_id in self._get_game_dimension_ids(added_game):
+                self._add_game_to_ready(game.id, dimension_id)
 
     def remove_game(self, game_id: str) -> None:
         """从游戏库中删除游戏，同步修改数据库"""
@@ -59,7 +94,11 @@ class LibraryService:
         if changes is None:
             raise RecoverableError(f"(LibraryService.update_game)要更新的游戏{game.id}不存在")
         change, dc_list = changes
-        self._apply_changes_to_repo(change, dc_list) 
+        self._apply_changes_to_repo(change, dc_list)
+        updated_game = self._library.get_game(game.id)
+        if updated_game is not None:
+            for dimension_id in self._get_game_dimension_ids(updated_game):
+                self._add_game_to_ready(game.id, dimension_id)
 
     #endregion
 
@@ -70,6 +109,20 @@ class LibraryService:
 
     def get_dimension(self, dimension_id: str) -> EvaluationDimension | None:
         return self._library.get_dimension(dimension_id)
+
+    def set_dimension_comment(self, dimension_id: str, game_id: str, comment: str) -> None:
+        """仅修改游戏在某个维度上的备注，支持未评分游戏。"""
+        dimension = self._library.get_dimension(dimension_id)
+        if dimension is None:
+            raise RecoverableError(
+                f"(LibraryService.set_dimension_comment)找不到游戏评价维度{dimension_id}"
+            )
+        change = dimension.set_comment(game_id, comment)
+        if change is None:
+            raise RecoverableError(
+                f"(LibraryService.set_dimension_comment)游戏{game_id}不在维度{dimension_id}中"
+            )
+        self._repo.apply_dimension_changes(change)
 
     def insert_game_comment(self, dimension_id:str , game_id: str, tier_index: int, cluster_index: int, comment: str) -> None:
         """将游戏评价为某个维度"""
