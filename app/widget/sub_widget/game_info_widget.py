@@ -175,3 +175,4 @@ class GameInfoWidget(GRSubWidget):
         self.game_info.tags.remove("game")
 
         self.gameEdited.emit()
+        self.editFinished.emit()

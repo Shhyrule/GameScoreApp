@@ -1,4 +1,4 @@
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSlot
 from PyQt6.QtWidgets import QMainWindow, QWidget, QListWidget, QListWidgetItem
 from PyQt6.QtGui import QIcon
 from app.ui.main_window_ui import Ui_MainWindow
@@ -24,12 +24,16 @@ class GRMainWindow(QMainWindow):
         self.ui.showPushButton.setIcon(QIcon(get_res_path("icons", "RightArrow.svg")))
         self.ui.settingPushButton.setIcon(QIcon(get_res_path("icons", "Setting.svg")))
 
+        self._main_widget = QWidget(self)
+        self.ui.stackedWidget.addWidget(self._main_widget)
+
         self.widgets:list[GRSubWidget] = []
         for i, widget_info in enumerate(WIDGET_LIST):
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.DisplayRole, widget_info[0])
             item.setData(Qt.ItemDataRole.UserRole + 1, i)
-            widget = widget_info[1](self)
+            widget:GRSubWidget = widget_info[1](self)
+            widget.editFinished.connect(self._on_subWidget_editFinished)
             self.widgets.append(widget)
             self.ui.stackedWidget.addWidget(widget)
             self.ui.modeListWidget.addItem(item)
@@ -46,8 +50,13 @@ class GRMainWindow(QMainWindow):
 
         self.ui.showPushButton.setVisible(not visiblity)
 
+    @pyqtSlot(QListWidgetItem)
     def _on_modeWidgetList_clicked(self, item: QListWidgetItem) -> None:
         widget_index: int = int(item.data(Qt.ItemDataRole.UserRole + 1))
         widget:GRSubWidget = self.widgets[widget_index]
         widget.init_sub_widget(self.service)
         self.ui.stackedWidget.setCurrentWidget(self.widgets[widget_index])
+
+    @pyqtSlot()
+    def _on_subWidget_editFinished(self):
+        self.ui.stackedWidget.setCurrentWidget(self._main_widget)

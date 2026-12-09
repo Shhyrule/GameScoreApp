@@ -38,6 +38,7 @@ class GameLibraryWidget(GRSubWidget):
         self.ui.rightArrowPushButtom.clicked.connect(self._on_rightArrowButtom_clicked)
     
         self.ui.dimensiionScrollArea.setMinimumWidth(300)
+        self.ui.dimensiionScrollArea.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._dmsc_editors:list[DimensionCommentEditor] = []
 
         self._dimension_ranking_dialog = QDialog(self)
@@ -154,8 +155,14 @@ class GameLibraryWidget(GRSubWidget):
 
     pyqtSlot()
     def _on_deletePushButtom_clicked(self) -> None:
-        self.service.remove_game(self.editor.game_info.id)
-        self.init_sub_widget(self.service)
+        result = QMessageBox.question(
+            self, 
+            "确认",
+            "确定要删除？"
+        )
+        if result == QMessageBox.StandardButton.Yes:
+            self.service.remove_game(self.editor.game_info.id)
+            self.init_sub_widget(self.service)
 
     pyqtSlot(str)
     def _on_dimensionEditingButtom_clicked(self, dimension_id: str):

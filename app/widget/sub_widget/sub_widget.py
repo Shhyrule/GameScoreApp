@@ -1,7 +1,10 @@
 from PyQt6.QtWidgets import QWidget
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 
 class GRSubWidget(QWidget):
+    """用于定义主窗口的子串口"""
+    editFinished = pyqtSignal()
+
     def __init__(self, /, parent = None, flags = Qt.WindowType.Widget):
         super().__init__(parent, flags)
 

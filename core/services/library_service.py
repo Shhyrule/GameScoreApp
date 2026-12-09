@@ -190,7 +190,7 @@ class LibraryService:
                 self._repo.apply_change_event(change, self._library)
 
     def update_game_genre(self, new_genre: GameGenre) -> None:
-        """更新游戏类型""" 
+        """更新游戏类型。不安全：暂未正确处理修改游戏类型数据时游戏的依赖变化""" 
         change = self._library.update_game_genre(new_genre)
         if change is None:
             raise RecoverableError(f"(LibraryService.update_game_genre){new_genre.name}不存在")
@@ -204,7 +204,6 @@ class LibraryService:
         if change is None:
             raise RecoverableError(f"(LibraryService.remove_game_genre)无法安全地删除{genre_id}")
         self._repo.apply_change_event(change, self._library)
-
 
     #endregion
     
@@ -223,7 +222,7 @@ class LibraryService:
         self._repo.apply_change_event(change, self._library)
 
     def update_game_tag(self, tag: GameTag) -> None:
-        """更新游戏标签"""
+        """更新游戏标签。不安全：暂未正确处理游戏标签变化时游戏的变化"""
         change = self._library.update_game_tag(tag)
         if change is None:
             raise RecoverableError(f"(LibraryService.update_game_tag)找不到{tag.name}")
